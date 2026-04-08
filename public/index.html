@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StreamDB — Movie Streaming Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;--bg2:#111118;--bg3:#1a1a26;--bg4:#22223a;
+  --accent:#e94560;--accent2:#f5a623;--gold:#ffd700;--blue:#3b82f6;--green:#22c55e;
+  --text:#f0f0f8;--muted:#7c7c9a;--border:rgba(255,255,255,0.08);
+  --radius:12px;--font-d:'Bebas Neue',sans-serif;--font:'DM Sans',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh}
+
+/* ── NAV ─────────────────────────────────────────────────────── */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:62px;background:rgba(10,10,15,0.96);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;backdrop-filter:blur(12px)}
+.logo{font-family:var(--font-d);font-size:26px;letter-spacing:3px;color:var(--accent);cursor:pointer;user-select:none}
+.logo span{color:var(--text)}
+.nav-tabs{display:flex;gap:4px}
+.tab{padding:7px 16px;border-radius:8px;border:none;background:transparent;color:var(--muted);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:all .2s}
+.tab:hover{background:var(--bg3);color:var(--text)}
+.tab.active{background:rgba(233,69,96,0.15);color:var(--accent)}
+.search-wrap{display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:7px 14px}
+.search-wrap svg{flex-shrink:0;opacity:.5}
+#searchInput{background:transparent;border:none;outline:none;color:var(--text);font-family:var(--font);font-size:13px;width:180px}
+#searchInput::placeholder{color:var(--muted)}
+.db-status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding:5px 12px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)}
+.dot{width:7px;height:7px;border-radius:50%;background:#888}
+.dot.ok{background:var(--green);box-shadow:0 0 6px rgba(34,197,94,.4)}
+.dot.err{background:var(--accent);box-shadow:0 0 6px rgba(233,69,96,.4)}
+
+/* ── PAGES ───────────────────────────────────────────────────── */
+.page{display:none;padding:2rem;animation:fadeIn .25s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── LOADING / ERROR ─────────────────────────────────────────── */
+.loading{display:flex;align-items:center;justify-content:center;padding:4rem;gap:12px;color:var(--muted)}
+.spinner{width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error-box{background:rgba(233,69,96,.1);border:1px solid rgba(233,69,96,.3);border-radius:var(--radius);padding:1.5rem;color:var(--accent);font-size:14px}
+
+/* ── STATS GRID ──────────────────────────────────────────────── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:2rem}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat.s1::before{background:var(--blue)} .stat.s2::before{background:var(--green)}
+.stat.s3::before{background:var(--accent2)} .stat.s4::before{background:var(--accent)}
+.stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.stat-val{font-family:var(--font-d);font-size:36px;letter-spacing:1px;line-height:1}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* ── SECTION ─────────────────────────────────────────────────── */
+.sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.sec-title{font-family:var(--font-d);font-size:22px;letter-spacing:1px}
+.sec-title span{color:var(--accent)}
+
+/* ── MOVIE GRID ──────────────────────────────────────────────── */
+.filter-bar{display:flex;gap:8px;margin-bottom:1.5rem;flex-wrap:wrap;align-items:center}
+.chip{background:var(--bg3);border:1px solid var(--border);color:var(--muted);padding:5px 14px;border-radius:20px;font-size:12px;cursor:pointer;transition:all .2s;font-family:var(--font)}
+.chip:hover,.chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.sort-sel{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:5px 10px;border-radius:8px;font-family:var(--font);font-size:12px;outline:none;cursor:pointer;margin-left:auto}
+.movie-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:1rem}
+.movie-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:all .22s}
+.movie-card:hover{transform:translateY(-4px);border-color:rgba(233,69,96,.4);box-shadow:0 8px 28px rgba(233,69,96,.12)}
+.movie-poster{height:200px;background:var(--bg4);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;font-size:52px}
+.movie-poster::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 55%,rgba(0,0,0,.75))}
+.g-tag{position:absolute;top:8px;left:8px;background:rgba(233,69,96,.9);color:#fff;font-size:10px;padding:2px 8px;border-radius:4px;font-weight:500;z-index:1;white-space:nowrap;max-width:80px;overflow:hidden;text-overflow:ellipsis}
+.r-badge{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.8);color:var(--gold);font-size:12px;font-weight:500;padding:2px 8px;border-radius:4px;z-index:1}
+.movie-info{padding:10px 12px}
+.movie-title{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+.movie-meta{font-size:11px;color:var(--muted);display:flex;gap:6px}
+
+/* ── MOVIE EMOJI MAP ─────────────────────────────────────────── */
+
+/* ── TABLE ───────────────────────────────────────────────────── */
+.tbl-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:600px}
+.tbl th{padding:10px 14px;text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border);background:var(--bg3);font-weight:500;white-space:nowrap}
+.tbl td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:rgba(255,255,255,.02);cursor:pointer}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500;white-space:nowrap}
+.b-active{background:rgba(34,197,94,.15);color:var(--green)}
+.b-expired{background:rgba(233,69,96,.15);color:var(--accent)}
+.b-premium{background:rgba(245,166,35,.15);color:var(--accent2)}
+.b-standard{background:rgba(59,130,246,.15);color:var(--blue)}
+.b-basic{background:rgba(124,124,154,.15);color:var(--muted)}
+.b-student{background:rgba(34,197,94,.1);color:var(--green)}
+.b-family{background:rgba(168,85,247,.15);color:#a855f7}
+
+/* ── USER GRID ───────────────────────────────────────────────── */
+.user-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1rem}
+.user-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;display:flex;gap:12px;align-items:flex-start;cursor:pointer;transition:all .2s}
+.user-card:hover{border-color:rgba(233,69,96,.3);transform:translateY(-2px)}
+.avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;flex-shrink:0}
+.user-name{font-size:14px;font-weight:500;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-email{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+.tags{display:flex;gap:5px;flex-wrap:wrap}
+
+/* ── ANALYTICS ───────────────────────────────────────────────── */
+.an-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem}
+.an-grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.5rem}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem}
+.chart-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:1rem;font-weight:500}
+.bar-chart{display:flex;flex-direction:column;gap:9px}
+.bar-row{display:flex;align-items:center;gap:9px;font-size:12px}
+.bar-lbl{width:100px;color:var(--muted);text-align:right;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+.bar-v{width:36px;text-align:right;font-weight:500;font-size:11px;flex-shrink:0}
+.genre-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.genre-item{display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 0}
+.gdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.gname{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcount{font-weight:500;font-size:11px}
+.c-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border)}
+.c-row:last-child{border-bottom:none}
+
+/* ── PLAN CARDS ──────────────────────────────────────────────── */
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem;margin-bottom:2rem}
+.plan-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem}
+.plan-name{font-family:var(--font-d);font-size:20px;letter-spacing:1px;margin-bottom:4px}
+.plan-price{font-size:24px;font-weight:500;color:var(--accent2);margin-bottom:8px}
+.plan-price span{font-size:13px;color:var(--muted);font-weight:400}
+.plan-feat{font-size:12px;color:var(--muted);line-height:1.8}
+
+/* ── MODAL ───────────────────────────────────────────────────── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:300;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;padding:1rem}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:0;max-width:520px;width:100%;transform:scale(.96);transition:transform .2s;max-height:90vh;overflow-y:auto;overflow-x:hidden}
+.overlay.open .modal{transform:scale(1)}
+.modal-head{padding:1.5rem 1.5rem 0;display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;position:sticky;top:0;background:var(--bg2);z-index:1;padding-bottom:.75rem;border-bottom:1px solid var(--border)}
+.modal-title{font-family:var(--font-d);font-size:28px;letter-spacing:1px}
+.close-btn{background:transparent;border:1px solid var(--border);color:var(--muted);width:30px;height:30px;border-radius:6px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.close-btn:hover{color:var(--text);background:var(--bg3)}
+.modal-body{padding:1.25rem 1.5rem 1.5rem}
+.detail-row{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.detail-row:last-child{border-bottom:none}
+.dk{color:var(--muted)}
+.dv{font-weight:500;text-align:right;max-width:300px;word-break:break-word}
+.m-section{margin-bottom:1.25rem}
+.m-sec-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:.6rem;font-weight:500}
+.review-item{background:var(--bg3);border-radius:8px;padding:.75rem;margin-bottom:.5rem}
+.review-header{display:flex;justify-content:space-between;margin-bottom:4px}
+.review-user{font-size:12px;font-weight:500}
+.review-rating{color:var(--gold);font-size:12px}
+.review-text{font-size:12px;color:var(--muted)}
+.cast-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cast-item{background:var(--bg3);border-radius:6px;padding:6px 10px;font-size:12px}
+.cast-name{font-weight:500}
+.cast-role{color:var(--muted);font-size:11px}
+.quality-badges{display:flex;gap:6px;flex-wrap:wrap}
+.q-badge{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:4px 12px;font-size:12px;font-weight:500}
+.watch-item{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px}
+.watch-item:last-child{border-bottom:none}
+.prog-bar{width:80px;height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-top:3px}
+.prog-fill{height:100%;background:var(--accent);border-radius:2px}
+.modal-actions{display:flex;gap:10px;margin-top:1.25rem}
+.btn-p{background:var(--accent);color:#fff;border:none;padding:10px 20px;border-radius:8px;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:all .2s;flex:1}
+.btn-p:hover{background:#d13050}
+.btn-o{background:transparent;color:var(--text);border:1px solid var(--border);padding:10px 16px;border-radius:8px;font-family:var(--font);font-size:13px;cursor:pointer;transition:all .2s}
+.btn-o:hover{background:var(--bg3)}
+
+/* ── TOAST ───────────────────────────────────────────────────── */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--bg3);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:12px 18px;font-size:13px;z-index:400;transform:translateX(120%);transition:transform .3s ease}
+.toast.show{transform:translateX(0)}
+
+/* ── SCROLLBAR ───────────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+@media(max-width:768px){
+  .stats{grid-template-columns:1fr 1fr}
+  .an-grid,.an-grid3{grid-template-columns:1fr}
+  .nav-tabs{display:none}
+  .movie-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="logo" onclick="showPage('home')">STREAM<span>DB</span></div>
+  <div class="nav-tabs">
+    <button class="tab active" onclick="showPage('home')">Home</button>
+    <button class="tab" onclick="showPage('movies')">Movies</button>
+    <button class="tab" onclick="showPage('users')">Users</button>
+    <button class="tab" onclick="showPage('subscriptions')">Subscriptions</button>
+    <button class="tab" onclick="showPage('analytics')">Analytics</button>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <div class="search-wrap">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+        <circle cx="6" cy="6" r="5" stroke="#7c7c9a" stroke-width="1.5"/>
+        <path d="M10 10l4 4" stroke="#7c7c9a" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <input id="searchInput" type="text" placeholder="Search movies…" oninput="handleSearch(this.value)">
+    </div>
+    <div class="db-status" id="dbStatus"><div class="dot" id="dbDot"></div><span id="dbTxt">connecting…</span></div>
+  </div>
+</nav>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <div class="stats" id="statsGrid">
+    <div class="stat s1"><div class="stat-label">Total Movies</div><div class="stat-val" id="st-movies">—</div><div class="stat-sub">In catalog</div></div>
+    <div class="stat s2"><div class="stat-label">Registered Users</div><div class="stat-val" id="st-users">—</div><div class="stat-sub">Active members</div></div>
+    <div class="stat s3"><div class="stat-label">Total Revenue</div><div class="stat-val" id="st-rev">—</div><div class="stat-sub">Successful payments</div></div>
+    <div class="stat s4"><div class="stat-label">Reviews</div><div class="stat-val" id="st-rev2">—</div><div class="stat-sub" id="st-avg">Avg rating —</div></div>
+  </div>
+  <div style="margin-bottom:2rem">
+    <div class="sec-header"><div class="sec-title">Top <span>Rated</span></div><button class="chip" onclick="showPage('movies')">See all →</button></div>
+    <div class="movie-grid" id="homeMovies"><div class="loading"><div class="spinner"></div>Loading…</div></div>
+  </div>
+  <div>
+    <div class="sec-header"><div class="sec-title">Recent <span>Reviews</span></div></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>User</th><th>Movie</th><th>Rating</th><th>Comment</th><th>Date</th></tr></thead>
+      <tbody id="reviewsBody"><tr><td colspan="5" class="loading"><div class="spinner"></div>Loading…</td></tr></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- MOVIES -->
+<div class="page" id="page-movies">
+  <div class="sec-header" style="margin-bottom:1rem">
+    <div class="sec-title">Movie <span>Catalog</span></div>
+    <span id="movieCount" style="font-size:13px;color:var(--muted)"></span>
+  </div>
+  <div class="filter-bar" id="genreBar">
+    <div class="loading"><div class="spinner"></div>Loading genres…</div>
+  </div>
+  <div class="movie-grid" id="movieGrid"><div class="loading"><div class="spinner"></div>Loading movies…</div></div>
+</div>
+
+<!-- USERS -->
+<div class="page" id="page-users">
+  <div class="sec-header" style="margin-bottom:1.5rem">
+    <div class="sec-title">User <span>Directory</span></div>
+    <span id="userCount" style="font-size:13px;color:var(--muted)"></span>
+  </div>
+  <div class="user-grid" id="userGrid"><div class="loading"><div class="spinner"></div>Loading users…</div></div>
+</div>
+
+<!-- SUBSCRIPTIONS -->
+<div class="page" id="page-subscriptions">
+  <div class="plan-grid" id="planGrid"><div class="loading"><div class="spinner"></div>Loading plans…</div></div>
+  <div class="sec-header" style="margin-bottom:1rem"><div class="sec-title">Active <span>Subscriptions</span></div></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>#</th><th>User</th><th>Country</th><th>Plan</th><th>Quality</th><th>Screens</th><th>Start</th><th>End</th><th>Status</th><th>Payment</th><th>Amount</th></tr></thead>
+    <tbody id="subBody"><tr><td colspan="11" class="loading"><div class="spinner"></div>Loading…</td></tr></tbody>
+  </table></div>
+</div>
+
+<!-- ANALYTICS -->
+<div class="page" id="page-analytics">
+  <div class="sec-title" style="margin-bottom:1.5rem">Platform <span style="color:var(--accent)">Analytics</span></div>
+  <div class="an-grid">
+    <div class="chart-card"><div class="chart-title">Top 10 movies by rating</div><div class="bar-chart" id="chartRatings"><div class="loading"><div class="spinner"></div></div></div></div>
+    <div class="chart-card"><div class="chart-title">Movies by genre</div><div class="genre-grid" id="chartGenres"><div class="loading"><div class="spinner"></div></div></div></div>
+    <div class="chart-card"><div class="chart-title">Subscription plan distribution</div><div class="bar-chart" id="chartPlans"><div class="loading"><div class="spinner"></div></div></div></div>
+    <div class="chart-card"><div class="chart-title">Revenue by payment method</div><div class="bar-chart" id="chartRevenue"><div class="loading"><div class="spinner"></div></div></div></div>
+  </div>
+  <div class="an-grid3">
+    <div class="chart-card"><div class="chart-title">Users by country</div><div id="chartCountries"><div class="loading"><div class="spinner"></div></div></div></div>
+    <div class="chart-card"><div class="chart-title">Watch statistics</div><div id="chartWatch"><div class="loading"><div class="spinner"></div></div></div></div>
+    <div class="chart-card"><div class="chart-title">Revenue summary by plan</div><div class="bar-chart" id="chartPlanRev"><div class="loading"><div class="spinner"></div></div></div></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="modalTitle">Details</div>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';  // empty = same origin; change to 'http://localhost:3000' if running separately
+
+// ── helpers ───────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const COLORS = ['#e94560','#3b82f6','#22c55e','#f5a623','#8b5cf6','#06b6d4','#f97316','#ec4899','#7c7c9a','#ffd700','#a855f7','#14b8a6'];
+function avColor(n){ return COLORS[n.charCodeAt(0)%COLORS.length]; }
+function avInitials(n){ return n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(); }
+function fmtDate(d){ return d ? new Date(d).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}) : '—'; }
+function stars(r){ return '★'.repeat(Math.round(r/2))+'☆'.repeat(5-Math.round(r/2)); }
+function planClass(p){
+  const m={Premium:'b-premium',Standard:'b-standard',Basic:'b-basic',Student:'b-student',Family:'b-family'};
+  return m[p]||'b-basic';
+}
+function movieEmoji(genres=''){
+  const g = genres.toLowerCase();
+  if(g.includes('animation')) return '🎨';
+  if(g.includes('horror'))    return '👻';
+  if(g.includes('sci-fi'))    return '🚀';
+  if(g.includes('fantasy'))   return '🧙';
+  if(g.includes('crime'))     return '🔫';
+  if(g.includes('romance'))   return '💘';
+  if(g.includes('action'))    return '💥';
+  if(g.includes('comedy'))    return '😂';
+  if(g.includes('biography')) return '📖';
+  if(g.includes('musical'))   return '🎵';
+  if(g.includes('history'))   return '⚔️';
+  if(g.includes('documentary'))return '🎞';
+  return '🎬';
+}
+
+async function get(url){
+  const r = await fetch(API+url);
+  if(!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
+
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+// ── DB health check ───────────────────────────────────────────
+async function checkHealth(){
+  try{
+    await get('/api/health');
+    $('dbDot').className='dot ok'; $('dbTxt').textContent='DB connected';
+  }catch{
+    $('dbDot').className='dot err'; $('dbTxt').textContent='DB offline';
+  }
+}
+
+// ── PAGE ROUTING ──────────────────────────────────────────────
+const loaded = {};
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  $('page-'+id).classList.add('active');
+  const idx={home:0,movies:1,users:2,subscriptions:3,analytics:4}[id];
+  document.querySelectorAll('.tab')[idx]?.classList.add('active');
+  if(!loaded[id]){ loaded[id]=true; loadPage(id); }
+}
+
+async function loadPage(id){
+  if(id==='home')          loadHome();
+  else if(id==='movies')   loadMovies();
+  else if(id==='users')    loadUsers();
+  else if(id==='subscriptions') loadSubs();
+  else if(id==='analytics')     loadAnalytics();
+}
+
+// ── HOME ──────────────────────────────────────────────────────
+async function loadHome(){
+  try{
+    const s = await get('/api/stats');
+    $('st-movies').textContent = s.movies;
+    $('st-users').textContent  = s.users;
+    $('st-rev').textContent    = '$'+parseFloat(s.revenue).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+    $('st-rev2').textContent   = s.reviews;
+    $('st-avg').textContent    = `Avg rating ${s.avgRating||'—'}`;
+  }catch(e){ console.error(e); }
+
+  try{
+    const movies = await get('/api/movies?sort=rating');
+    $('homeMovies').innerHTML = movies.slice(0,8).map(movieCard).join('');
+  }catch(e){ $('homeMovies').innerHTML=`<div class="error-box">Failed to load movies: ${e.message}</div>`; }
+
+  try{
+    const reviews = await get('/api/reviews/recent');
+    $('reviewsBody').innerHTML = reviews.map(r=>`
+      <tr onclick="">
+        <td style="font-weight:500">@${r.username}</td>
+        <td style="color:var(--muted)">${r.title}</td>
+        <td><span style="color:var(--gold)">${stars(r.rating)}</span> <b>${r.rating}</b>/10</td>
+        <td style="color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.comment||'—'}</td>
+        <td style="color:var(--muted);font-size:11px">${fmtDate(r.created_at)}</td>
+      </tr>`).join('');
+  }catch(e){ $('reviewsBody').innerHTML=`<tr><td colspan="5"><div class="error-box">Failed: ${e.message}</div></td></tr>`; }
+}
+
+// ── MOVIES ────────────────────────────────────────────────────
+let allMovies=[], activeGenre='all', activeSort='rating';
+
+async function loadMovies(){
+  try{
+    const [movies,genres] = await Promise.all([get('/api/movies'),get('/api/genres')]);
+    allMovies = movies;
+    // genre filter chips
+    $('genreBar').innerHTML =
+      `<button class="chip active" onclick="filterMovies(this,'all')">All</button>`+
+      genres.map(g=>`<button class="chip" onclick="filterMovies(this,'${g.genre_name}')">${g.genre_name}</button>`).join('')+
+      `<select class="sort-sel" onchange="sortMovies(this.value)">
+        <option value="rating">Sort: Rating</option>
+        <option value="year">Sort: Year</option>
+        <option value="title">Sort: Title</option>
+        <option value="duration">Sort: Duration</option>
+      </select>`;
+    renderMovies(movies);
+  }catch(e){ $('movieGrid').innerHTML=`<div class="error-box">Failed to load: ${e.message}</div>`; }
+}
+
+function renderMovies(list){
+  $('movieCount').textContent = list.length+' movie'+(list.length!==1?'s':'');
+  $('movieGrid').innerHTML = list.map(movieCard).join('');
+}
+function movieCard(m){
+  const g1 = (m.genres||'').split(',')[0].trim();
+  return `<div class="movie-card" onclick="openMovie(${m.movie_id})">
+    <div class="movie-poster">
+      <span class="g-tag">${g1||'Movie'}</span>
+      <span style="z-index:1;position:relative">${movieEmoji(m.genres||'')}</span>
+      <span class="r-badge">★ ${m.rating||'—'}</span>
+    </div>
+    <div class="movie-info">
+      <div class="movie-title" title="${m.title}">${m.title}</div>
+      <div class="movie-meta"><span>${m.release_year||'—'}</span><span>·</span><span>${m.duration_min||'—'}m</span><span>·</span><span>${m.age_rating||'—'}</span></div>
+    </div>
+  </div>`;
+}
+async function filterMovies(el,genre){
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active'); activeGenre=genre;
+  $('movieGrid').innerHTML='<div class="loading"><div class="spinner"></div>Loading…</div>';
+  try{
+    const url = genre==='all' ? `/api/movies?sort=${activeSort}` : `/api/movies?genre=${encodeURIComponent(genre)}&sort=${activeSort}`;
+    renderMovies(await get(url));
+  }catch(e){ $('movieGrid').innerHTML=`<div class="error-box">${e.message}</div>`; }
+}
+async function sortMovies(sort){
+  activeSort=sort;
+  $('movieGrid').innerHTML='<div class="loading"><div class="spinner"></div>Loading…</div>';
+  try{
+    const url = activeGenre==='all' ? `/api/movies?sort=${sort}` : `/api/movies?genre=${encodeURIComponent(activeGenre)}&sort=${sort}`;
+    renderMovies(await get(url));
+  }catch(e){ $('movieGrid').innerHTML=`<div class="error-box">${e.message}</div>`; }
+}
+
+// ── SEARCH ────────────────────────────────────────────────────
+let searchTimer;
+function handleSearch(val){
+  clearTimeout(searchTimer);
+  if(!val.trim()) return;
+  showPage('movies');
+  searchTimer = setTimeout(async()=>{
+    $('movieGrid').innerHTML='<div class="loading"><div class="spinner"></div>Searching…</div>';
+    try{ renderMovies(await get(`/api/movies?search=${encodeURIComponent(val)}`)); }
+    catch(e){ $('movieGrid').innerHTML=`<div class="error-box">${e.message}</div>`; }
+  },350);
+}
+
+// ── USERS ─────────────────────────────────────────────────────
+async function loadUsers(){
+  try{
+    const users = await get('/api/users');
+    $('userCount').textContent = users.length+' users';
+    $('userGrid').innerHTML = users.map(u=>{
+      const av=avColor(u.full_name), ini=avInitials(u.full_name);
+      return `<div class="user-card" onclick="openUser(${u.user_id})">
+        <div class="avatar" style="background:${av}22;color:${av}">${ini}</div>
+        <div style="flex:1;min-width:0">
+          <div class="user-name">${u.full_name}</div>
+          <div class="user-email">${u.email}</div>
+          <div class="tags">
+            <span class="badge ${planClass(u.plan_name)}">${u.plan_name||'No plan'}</span>
+            <span class="badge b-basic">${u.country||'—'}</span>
+            <span class="badge" style="background:rgba(255,255,255,.06);color:var(--muted)">${u.watch_count} watched</span>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }catch(e){ $('userGrid').innerHTML=`<div class="error-box">Failed: ${e.message}</div>`; }
+}
+
+// ── SUBSCRIPTIONS ─────────────────────────────────────────────
+async function loadSubs(){
+  try{
+    const [plans,subs] = await Promise.all([get('/api/subscriptions/plans'),get('/api/subscriptions')]);
+    $('planGrid').innerHTML = plans.map(p=>`
+      <div class="plan-card">
+        <div class="plan-name">${p.plan_name}</div>
+        <div class="plan-price">$${p.price}<span>/mo</span></div>
+        <div class="plan-feat">
+          ${p.max_screens} screen${p.max_screens>1?'s':''}<br>
+          ${p.video_quality} quality<br>
+          ${p.description}
+        </div>
+      </div>`).join('');
+    $('subBody').innerHTML = subs.map(s=>`
+      <tr onclick="">
+        <td style="color:var(--muted);font-size:11px">#${s.subscription_id}</td>
+        <td style="font-weight:500">${s.full_name}</td>
+        <td style="color:var(--muted)">${s.country||'—'}</td>
+        <td><span class="badge ${planClass(s.plan_name)}">${s.plan_name}</span></td>
+        <td style="color:var(--muted)">${s.video_quality}</td>
+        <td style="color:var(--muted)">${s.max_screens}</td>
+        <td style="color:var(--muted);font-size:11px">${fmtDate(s.start_date)}</td>
+        <td style="color:var(--muted);font-size:11px">${fmtDate(s.end_date)}</td>
+        <td><span class="badge ${s.status==='active'?'b-active':'b-expired'}">${s.status}</span></td>
+        <td style="color:var(--muted)">${s.payment_method||'—'}</td>
+        <td style="font-weight:500;color:var(--accent2)">${s.paid_amount?'$'+parseFloat(s.paid_amount).toFixed(2):'—'}</td>
+      </tr>`).join('');
+  }catch(e){ $('subBody').innerHTML=`<tr><td colspan="11"><div class="error-box">Failed: ${e.message}</div></td></tr>`; }
+}
+
+// ── ANALYTICS ─────────────────────────────────────────────────
+async function loadAnalytics(){
+  try{
+    const [ratings,genres,plans,revenue,countries,watch] = await Promise.all([
+      get('/api/analytics/ratings'), get('/api/analytics/genres'),
+      get('/api/analytics/plans'),   get('/api/analytics/revenue'),
+      get('/api/analytics/countries'),get('/api/analytics/watchstats')
+    ]);
+
+    // top movies bar chart
+    const maxR = Math.max(...ratings.map(r=>r.rating));
+    $('chartRatings').innerHTML = ratings.map(r=>`
+      <div class="bar-row">
+        <span class="bar-lbl" title="${r.title}">${r.title.slice(0,14)}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(r.rating/maxR*100).toFixed(0)}%;background:var(--accent)"></div></div>
+        <span class="bar-v">${r.rating}</span>
+      </div>`).join('');
+
+    // genres
+    $('chartGenres').innerHTML = genres.map((g,i)=>`
+      <div class="genre-item">
+        <div class="gdot" style="background:${COLORS[i%COLORS.length]}"></div>
+        <span class="gname">${g.genre_name}</span>
+        <span class="gcount">${g.count}</span>
+      </div>`).join('');
+
+    // plans bar
+    const maxP = Math.max(...plans.map(p=>p.count));
+    const pc={Premium:'#e94560',Standard:'#3b82f6',Basic:'#7c7c9a',Student:'#22c55e',Family:'#a855f7'};
+    $('chartPlans').innerHTML = plans.map(p=>`
+      <div class="bar-row">
+        <span class="bar-lbl">${p.plan_name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(p.count/maxP*100).toFixed(0)}%;background:${pc[p.plan_name]||'#888'}"></div></div>
+        <span class="bar-v">${p.count}</span>
+      </div>`).join('');
+
+    // plan revenue
+    const maxPR = Math.max(...plans.map(p=>parseFloat(p.revenue||0)));
+    $('chartPlanRev').innerHTML = plans.map(p=>`
+      <div class="bar-row">
+        <span class="bar-lbl">${p.plan_name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${maxPR>0?(parseFloat(p.revenue||0)/maxPR*100).toFixed(0):0}%;background:${pc[p.plan_name]||'#888'}"></div></div>
+        <span class="bar-v" style="width:55px">$${parseFloat(p.revenue||0).toFixed(0)}</span>
+      </div>`).join('');
+
+    // revenue by method
+    const maxRv = Math.max(...revenue.map(r=>parseFloat(r.total)));
+    $('chartRevenue').innerHTML = revenue.map((r,i)=>`
+      <div class="bar-row">
+        <span class="bar-lbl">${r.payment_method}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(parseFloat(r.total)/maxRv*100).toFixed(0)}%;background:${COLORS[i]}"></div></div>
+        <span class="bar-v" style="width:52px">$${parseFloat(r.total).toFixed(0)}</span>
+      </div>`).join('');
+
+    // countries
+    $('chartCountries').innerHTML = countries.map(c=>`
+      <div class="c-row"><span style="color:var(--muted)">${c.country}</span><span style="font-weight:500">${c.count} user${c.count>1?'s':''}</span></div>`).join('');
+
+    // watch stats
+    const pct = watch.total>0?Math.round(watch.completed/watch.total*100):0;
+    $('chartWatch').innerHTML = [
+      {l:'Total sessions',     v:watch.total,        c:'#3b82f6'},
+      {l:'Completed',          v:watch.completed,    c:'#22c55e'},
+      {l:'Completion rate',    v:pct+'%',            c:'#f5a623'},
+      {l:'Watchlist entries',  v:watch.watchlist,    c:'#e94560'},
+      {l:'Avg progress',       v:watch.avgProgress+'%',c:'#8b5cf6'},
+    ].map(s=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
+        <span style="font-size:12px;color:var(--muted)">${s.l}</span>
+        <span style="font-size:16px;font-weight:500;color:${s.c}">${s.v}</span>
+      </div>`).join('');
+
+  }catch(e){ console.error(e); document.querySelectorAll('[id^="chart"]').forEach(el=>{ if(el.children.length<=1) el.innerHTML=`<div class="error-box">Failed: ${e.message}</div>`; }); }
+}
+
+// ── MODAL: MOVIE ──────────────────────────────────────────────
+async function openMovie(id){
+  $('modalTitle').textContent='Loading…';
+  $('modalBody').innerHTML='<div class="loading"><div class="spinner"></div>Fetching details…</div>';
+  $('overlay').classList.add('open');
+  try{
+    const m = await get(`/api/movies/${id}`);
+    $('modalTitle').textContent = m.title;
+    const qualHtml = m.qualities?.length
+      ? m.qualities.map(q=>`<span class="q-badge">${q.quality} <span style="color:var(--muted)">${q.file_size_mb?Math.round(q.file_size_mb/1024)+'GB':''}</span></span>`).join('')
+      : '<span style="color:var(--muted);font-size:13px">No quality info</span>';
+    const castHtml = m.cast?.length
+      ? `<div class="cast-grid">${m.cast.map(c=>`<div class="cast-item"><div class="cast-name">${c.name}</div>${c.role?`<div class="cast-role">${c.role}</div>`:''}</div>`).join('')}</div>`
+      : '<span style="color:var(--muted);font-size:13px">No cast info</span>';
+    const revHtml = m.reviews?.length
+      ? m.reviews.map(r=>`<div class="review-item"><div class="review-header"><span class="review-user">@${r.username}</span><span class="review-rating">${stars(r.rating)} ${r.rating}/10</span></div><div class="review-text">${r.comment||''}</div></div>`).join('')
+      : '<span style="color:var(--muted);font-size:13px">No reviews yet</span>';
+
+    $('modalBody').innerHTML = `
+      <div style="font-size:72px;text-align:center;padding:1rem 0">${movieEmoji(m.genres||'')}</div>
+      <div class="m-section"><div class="m-sec-title">Details</div>
+        ${[['Year',m.release_year||'—'],['Duration',(m.duration_min||'—')+' min'],['Country',m.country||'—'],
+           ['Language',m.language_name||'—'],['Age rating',m.age_rating||'—'],['Rating','★ '+(m.rating||'—')+' / 10'],
+           ['Genres',m.genres||'—'],['Directors',m.directors||'—']
+        ].map(([k,v])=>`<div class="detail-row"><span class="dk">${k}</span><span class="dv">${v}</span></div>`).join('')}
+      </div>
+      ${m.description?`<div class="m-section"><div class="m-sec-title">Synopsis</div><p style="font-size:13px;color:var(--muted);line-height:1.75">${m.description}</p></div>`:''}
+      <div class="m-section"><div class="m-sec-title">Available quality</div><div class="quality-badges">${qualHtml}</div></div>
+      <div class="m-section"><div class="m-sec-title">Cast</div>${castHtml}</div>
+      <div class="m-section"><div class="m-sec-title">Reviews (${m.reviews?.length||0})</div>${revHtml}</div>
+      <div class="modal-actions">
+        <button class="btn-p" onclick="toast('Now streaming: ${m.title.replace(/'/g,"\\'")}!')">▶ Watch Now</button>
+        <button class="btn-o" onclick="toast('Saved to watchlist!')">+ Watchlist</button>
+      </div>`;
+  }catch(e){ $('modalBody').innerHTML=`<div class="error-box">Failed to load: ${e.message}</div>`; }
+}
+
+// ── MODAL: USER ───────────────────────────────────────────────
+async function openUser(id){
+  $('modalTitle').textContent='Loading…';
+  $('modalBody').innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  $('overlay').classList.add('open');
+  try{
+    const u = await get(`/api/users/${id}`);
+    const av=avColor(u.full_name), ini=avInitials(u.full_name);
+    const histHtml = u.history?.length ? u.history.map(h=>`
+      <div class="watch-item">
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.title}</span>
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-size:11px;color:var(--muted)">${h.progress_pct}%</div>
+          <div class="prog-bar"><div class="prog-fill" style="width:${h.progress_pct}%"></div></div>
+        </div>
+      </div>`).join('') : '<span style="color:var(--muted);font-size:13px">No history</span>';
+    const wlHtml = u.watchlist?.length
+      ? u.watchlist.map(w=>`<span class="badge b-basic" style="margin:2px">${w.title}</span>`).join(' ')
+      : '<span style="color:var(--muted);font-size:13px">Empty</span>';
+
+    $('modalTitle').textContent = u.full_name;
+    $('modalBody').innerHTML = `
+      <div style="display:flex;justify-content:center;margin-bottom:1.25rem">
+        <div class="avatar" style="width:60px;height:60px;font-size:20px;background:${av}22;color:${av}">${ini}</div>
+      </div>
+      <div class="m-section"><div class="m-sec-title">Profile</div>
+        ${[['Username','@'+u.username],['Email',u.email],['Country',u.country||'—'],
+           ['Date of birth',fmtDate(u.date_of_birth)],['Member since',fmtDate(u.created_at)],
+           ['Status',u.is_active?'Active':'Inactive']
+        ].map(([k,v])=>`<div class="detail-row"><span class="dk">${k}</span><span class="dv">${v}</span></div>`).join('')}
+      </div>
+      <div class="m-section"><div class="m-sec-title">Subscription</div>
+        ${[['Plan',u.plan_name||'None'],['Quality',u.video_quality||'—'],['Screens',u.max_screens||'—'],
+           ['Status',u.sub_status||'—'],['Expires',fmtDate(u.sub_end)]
+        ].map(([k,v])=>`<div class="detail-row"><span class="dk">${k}</span><span class="dv">${v}</span></div>`).join('')}
+      </div>
+      <div class="m-section"><div class="m-sec-title">Watch history (last 10)</div>${histHtml}</div>
+      <div class="m-section"><div class="m-sec-title">Watchlist</div><div style="display:flex;flex-wrap:wrap;gap:4px">${wlHtml}</div></div>`;
+  }catch(e){ $('modalBody').innerHTML=`<div class="error-box">Failed: ${e.message}</div>`; }
+}
+
+function closeModal(e){
+  if(!e || e.target===e.currentTarget || e.currentTarget.className==='close-btn')
+    $('overlay').classList.remove('open');
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+checkHealth();
+loadHome();
+</script>
+</body>
+</html>
